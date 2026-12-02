@@ -1,6 +1,5 @@
 package greencity.service;
 
-import greencity.achievement.AchievementCalculation;
 import greencity.constant.AppConstant;
 import greencity.constant.ErrorMessage;
 import greencity.dto.PageableAdvancedDto;
@@ -39,12 +38,11 @@ import greencity.entity.ToDoListItem;
 import greencity.entity.User;
 import greencity.entity.UserToDoListItem;
 import greencity.entity.localization.ToDoListItemTranslation;
-import greencity.enums.AchievementAction;
-import greencity.enums.AchievementCategoryType;
 import greencity.enums.HabitAssignStatus;
 import greencity.enums.InvitationStatus;
 import greencity.enums.NotificationType;
 import greencity.enums.ToDoListItemStatus;
+import greencity.event.HabitProgressEvent;
 import greencity.exception.exceptions.BadRequestException;
 import greencity.exception.exceptions.CustomToDoListItemNotSavedException;
 import greencity.exception.exceptions.InvalidStatusException;
@@ -55,7 +53,6 @@ import greencity.exception.exceptions.UserAlreadyHasMaxNumberOfActiveHabitAssign
 import greencity.exception.exceptions.UserHasNoFriendWithIdException;
 import greencity.exception.exceptions.UserHasNoPermissionToAccessException;
 import greencity.exception.exceptions.UserHasReachedOutOfEnrollRange;
-import greencity.rating.RatingCalculation;
 import greencity.repository.CustomToDoListItemRepo;
 import greencity.repository.HabitAssignRepo;
 import greencity.repository.HabitInvitationRepo;
@@ -65,11 +62,11 @@ import greencity.repository.ToDoListItemRepo;
 import greencity.repository.ToDoListItemTranslationRepo;
 import greencity.repository.UserRepo;
 import greencity.repository.UserToDoListItemRepo;
-import greencity.repository.RatingPointsRepo;
 import lombok.AllArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
 import org.jetbrains.annotations.NotNull;
 import org.modelmapper.ModelMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -105,12 +102,9 @@ public class HabitAssignServiceImpl implements HabitAssignService {
     private final CustomToDoListItemService customToDoListItemService;
     private final HabitStatisticService habitStatisticService;
     private final HabitStatusCalendarService habitStatusCalendarService;
-    private final AchievementCalculation achievementCalculation;
     private final ModelMapper modelMapper;
-    private final UserService userService;
-    private final RatingCalculation ratingCalculation;
+    private final ApplicationEventPublisher eventPublisher;
     private final UserNotificationService userNotificationService;
-    private final RatingPointsRepo ratingPointsRepo;
     private final HabitInvitationRepo habitInvitationRepo;
     private final HabitInvitationService habitInvitationService;
 
@@ -706,10 +700,7 @@ public class HabitAssignServiceImpl implements HabitAssignService {
             .enrollDate(date).habitAssign(habitAssign).build();
 
         updateHabitAssignAfterEnroll(habitAssign, habitCalendar);
-        UserVO userVO = userService.findById(userId);
-        achievementCalculation.calculateAchievement(userVO,
-            AchievementCategoryType.HABIT, AchievementAction.ASSIGN, habitAssign.getHabit().getId());
-        ratingCalculation.ratingCalculation(ratingPointsRepo.findByNameOrThrow("DAYS_OF_HABIT_IN_PROGRESS"), userVO);
+        eventPublisher.publishEvent(HabitProgressEvent.enrolled(userId, habitAssign.getHabit().getId()));
 
         return buildHabitAssignDto(habitAssign, language);
     }
@@ -798,11 +789,7 @@ public class HabitAssignServiceImpl implements HabitAssignService {
 
         deleteHabitStatusCalendar(date, habitAssign);
         updateHabitAssignAfterUnenroll(habitAssign);
-        UserVO userVO = userService.findById(userId);
-        ratingCalculation.ratingCalculation(ratingPointsRepo.findByNameOrThrow("UNDO_DAYS_OF_HABIT_IN_PROGRESS"),
-            userVO);
-        achievementCalculation.calculateAchievement(userVO,
-            AchievementCategoryType.HABIT, AchievementAction.DELETE, habitAssign.getHabit().getId());
+        eventPublisher.publishEvent(HabitProgressEvent.undone(userId, habitAssign.getHabit().getId()));
         return modelMapper.map(habitAssign, HabitAssignDto.class);
     }
 
@@ -992,13 +979,9 @@ public class HabitAssignServiceImpl implements HabitAssignService {
         if (!habitAssign.getUser().getId().equals(userId)) {
             throw new UserHasNoPermissionToAccessException(ErrorMessage.USER_HAS_NO_PERMISSION);
         }
-        UserVO userVO = userService.findById(userId);
 
         for (int i = 0; i < habitAssign.getWorkingDays(); i++) {
-            ratingCalculation.ratingCalculation(ratingPointsRepo.findByNameOrThrow("UNDO_DAYS_OF_HABIT_IN_PROGRESS"),
-                userVO);
-            achievementCalculation.calculateAchievement(userVO,
-                AchievementCategoryType.HABIT, AchievementAction.DELETE, habitAssign.getHabit().getId());
+            eventPublisher.publishEvent(HabitProgressEvent.undone(userId, habitAssign.getHabit().getId()));
         }
         userToDoListItemRepo.deleteToDoListItemsByHabitAssignId(habitAssign.getId());
         customToDoListItemRepo.deleteCustomToDoListItemsByHabitId(habitAssign.getHabit().getId());
