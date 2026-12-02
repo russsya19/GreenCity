@@ -28,7 +28,7 @@ public class CachingLanguageService implements LanguageService {
     /**
      * Creates decorator.
      *
-     * @param delegate         real service that makes remote calls.
+     * @param delegate          real service that makes remote calls.
      * @param expirationMinutes cache time-to-live in minutes.
      */
     public CachingLanguageService(
