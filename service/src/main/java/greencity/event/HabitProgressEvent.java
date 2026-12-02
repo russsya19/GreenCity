@@ -7,10 +7,10 @@ import greencity.enums.AchievementAction;
  * (rating, achievements, ...) react to it without {@code HabitAssignService}
  * knowing about them.
  *
- * @param userId             id of the user whose progress changed.
- * @param habitId            id of the habit.
- * @param achievementAction  action that is passed to achievement calculation.
- * @param ratingPointsName   name of the rating points rule to apply.
+ * @param userId            id of the user whose progress changed.
+ * @param habitId           id of the habit.
+ * @param achievementAction action that is passed to achievement calculation.
+ * @param ratingPointsName  name of the rating points rule to apply.
  */
 public record HabitProgressEvent(Long userId, Long habitId, AchievementAction achievementAction,
     String ratingPointsName) {

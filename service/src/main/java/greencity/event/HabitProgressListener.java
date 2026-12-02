@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Observer of {@link HabitProgressEvent}: updates user rating and achievements.
- * Handled synchronously in the publisher's transaction, so behaviour is the same
- * as before the refactoring (ADR-001).
+ * Handled synchronously in the publisher's transaction, so behaviour is the
+ * same as before the refactoring (ADR-001).
  */
 @Component
 @RequiredArgsConstructor
